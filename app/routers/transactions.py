@@ -5,7 +5,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
-from app.models import Category, Transaction
+from app.dependencies import get_current_user
+from app.models import Category, Transaction, User
 from app.schemas import (
     TransactionCreate,
     TransactionResponse,
@@ -16,8 +17,18 @@ from app.schemas import (
 router = APIRouter(prefix="/api/v1/transactions", tags=["Transactions"])
 
 
-def get_transaction_or_404(db: Session, transaction_id: int) -> Transaction:
-    transaction = db.get(Transaction, transaction_id)
+def user_transactions_query(user: User):
+    return (
+        select(Transaction)
+        .join(Transaction.category)
+        .where(Category.user_id == user.id)
+        .options(selectinload(Transaction.category))
+    )
+
+
+def get_transaction_or_404(db: Session, transaction_id: int, user: User) -> Transaction:
+    query = user_transactions_query(user).where(Transaction.id == transaction_id)
+    transaction = db.scalar(query)
     if transaction is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -26,8 +37,9 @@ def get_transaction_or_404(db: Session, transaction_id: int) -> Transaction:
     return transaction
 
 
-def ensure_category_exists(db: Session, category_id: int) -> None:
-    if db.get(Category, category_id) is None:
+def ensure_category_owned(db: Session, category_id: int, user: User) -> None:
+    query = select(Category).where(Category.id == category_id, Category.user_id == user.id)
+    if db.scalar(query) is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Category not found",
@@ -43,6 +55,7 @@ def list_transactions(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     if start_date and end_date and start_date > end_date:
         raise HTTPException(
@@ -50,12 +63,12 @@ def list_transactions(
             detail="start_date must be before or equal to end_date",
         )
 
-    query = select(Transaction).options(selectinload(Transaction.category))
+    query = user_transactions_query(current_user)
 
     if category_id is not None:
         query = query.where(Transaction.category_id == category_id)
     if type is not None:
-        query = query.join(Transaction.category).where(Category.type == type)
+        query = query.where(Category.type == type)
     if start_date is not None:
         query = query.where(Transaction.transaction_date >= start_date)
     if end_date is not None:
@@ -70,8 +83,12 @@ def list_transactions(
 
 
 @router.post("", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED)
-def create_transaction(payload: TransactionCreate, db: Session = Depends(get_db)):
-    ensure_category_exists(db, payload.category_id)
+def create_transaction(
+    payload: TransactionCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    ensure_category_owned(db, payload.category_id, current_user)
     transaction = Transaction(**payload.model_dump())
     db.add(transaction)
     db.commit()
@@ -80,8 +97,12 @@ def create_transaction(payload: TransactionCreate, db: Session = Depends(get_db)
 
 
 @router.get("/{transaction_id}", response_model=TransactionResponse)
-def get_transaction(transaction_id: int, db: Session = Depends(get_db)):
-    return get_transaction_or_404(db, transaction_id)
+def get_transaction(
+    transaction_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return get_transaction_or_404(db, transaction_id, current_user)
 
 
 @router.patch("/{transaction_id}", response_model=TransactionResponse)
@@ -89,11 +110,12 @@ def update_transaction(
     transaction_id: int,
     payload: TransactionUpdate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    transaction = get_transaction_or_404(db, transaction_id)
+    transaction = get_transaction_or_404(db, transaction_id, current_user)
     changes = payload.model_dump(exclude_unset=True)
     if "category_id" in changes:
-        ensure_category_exists(db, changes["category_id"])
+        ensure_category_owned(db, changes["category_id"], current_user)
     for field, value in changes.items():
         setattr(transaction, field, value)
     db.commit()
@@ -102,7 +124,11 @@ def update_transaction(
 
 
 @router.delete("/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_transaction(transaction_id: int, db: Session = Depends(get_db)):
-    transaction = get_transaction_or_404(db, transaction_id)
+def delete_transaction(
+    transaction_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    transaction = get_transaction_or_404(db, transaction_id, current_user)
     db.delete(transaction)
     db.commit()
