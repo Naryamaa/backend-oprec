@@ -18,7 +18,7 @@ Built with **FastAPI**, **SQLAlchemy**, and **JWT authentication**.
 - **Transactions**: full CRUD, partial updates with `PATCH`, filters by type, category, and date range, and pagination.
 - **Monthly summary**: total income, total expense, balance, and a per-category breakdown with percentages.
 - **Interactive docs**: OpenAPI / Swagger UI at `/docs`, generated from the code.
-- **Quality checks**: 33 automated tests (pytest), linting and formatting (Ruff), and GitHub Actions CI on every push.
+- **Quality checks**: 38 automated tests (pytest), linting and formatting (Ruff), and GitHub Actions CI on every push.
 - **Postman collection**: every endpoint, with scripts that log in, chain ids between requests, and clean up after themselves.
 
 ## Tech stack
@@ -203,7 +203,7 @@ Percentages are calculated within each type, so the expense categories add up to
 pytest -v
 ```
 
-33 tests cover authentication, validation, filters, pagination, the summary calculations, and **user isolation** (one user can never read, change, or delete another user's data). Each test runs against a fresh in-memory database, so tests never touch your real data.
+38 tests cover authentication, validation, filters, pagination, the summary calculations, and **user isolation** (one user can never read, change, or delete another user's data). Each test runs against a fresh in-memory database, so tests never touch your real data.
 
 ### Linting and formatting
 
@@ -302,8 +302,9 @@ To deploy your own copy: create a Neon project, import this repository into Verc
 - JWTs signed with a secret key loaded from the environment, never committed; expiry enforced on every request.
 - **SQL injection** prevented by SQLAlchemy's parameterized queries; no SQL is built from strings.
 - Strict input validation with Pydantic (types, lengths, ranges, enums, email format).
+- Ids and amounts are capped at PostgreSQL's `INTEGER` limit, so oversized values get a `422` instead of crashing a query with a `500`.
 - Validation errors never echo submitted values back, so rejected passwords don't appear in responses or logs.
-- Login gives the same error for an unknown email and a wrong password, so accounts can't be discovered through it.
+- Login gives the same error for an unknown email and a wrong password, and takes the same time for both: an unknown email still runs one Argon2 check against a dummy hash, so response timing doesn't reveal which emails have accounts.
 - CORS restricted to a configured list of frontend origins.
 
 ## Possible improvements

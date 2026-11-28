@@ -73,3 +73,12 @@ def test_delete_unused_category(client, auth_headers):
 
     assert response.status_code == 204
     assert client.get(URL, headers=auth_headers).json() == []
+
+
+def test_huge_category_id_returns_422(client, auth_headers):
+    huge_url = f"{URL}/2147483648"
+    assert (
+        client.patch(huge_url, json={"name": "x"}, headers=auth_headers).status_code
+        == 422
+    )
+    assert client.delete(huge_url, headers=auth_headers).status_code == 422

@@ -70,3 +70,25 @@ def test_me_returns_current_user(client, auth_headers):
 def test_timestamps_include_utc_timezone(client, auth_headers):
     response = client.get(ME_URL, headers=auth_headers)
     assert response.json()["created_at"].endswith("Z")
+
+
+def test_login_with_unknown_email_still_checks_a_password(client, monkeypatch):
+    """Unknown emails must take as long as wrong passwords (no timing leak)."""
+    import app.routers.auth as auth_router
+
+    calls = []
+    real_verify = auth_router.verify_password
+
+    def counting_verify(plain_password, hashed_password):
+        calls.append(hashed_password)
+        return real_verify(plain_password, hashed_password)
+
+    monkeypatch.setattr(auth_router, "verify_password", counting_verify)
+
+    response = client.post(
+        LOGIN_URL,
+        data={"username": "nobody@example.com", "password": "password123"},
+    )
+
+    assert response.status_code == 401
+    assert calls == [auth_router.DUMMY_PASSWORD_HASH]

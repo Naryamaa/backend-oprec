@@ -7,7 +7,12 @@ from sqlalchemy import select
 from app.dependencies import DbSession
 from app.models import User
 from app.schemas import Token, UserCreate, UserResponse
-from app.security import create_access_token, hash_password, verify_password
+from app.security import (
+    DUMMY_PASSWORD_HASH,
+    create_access_token,
+    hash_password,
+    verify_password,
+)
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Auth"])
 
@@ -42,7 +47,10 @@ def login(
 ):
     """Log in with form data (username = email) and receive a bearer token."""
     user = db.scalar(select(User).where(User.email == form_data.username.lower()))
-    if user is None or not verify_password(form_data.password, user.hashed_password):
+    # Always run one password check, even for unknown emails (see DUMMY_PASSWORD_HASH).
+    hashed_password = user.hashed_password if user else DUMMY_PASSWORD_HASH
+    password_ok = verify_password(form_data.password, hashed_password)
+    if user is None or not password_ok:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",

@@ -135,3 +135,53 @@ def test_delete_transaction(client, auth_headers):
 
     assert client.delete(transaction_url, headers=auth_headers).status_code == 204
     assert client.get(transaction_url, headers=auth_headers).status_code == 404
+
+
+TOO_LARGE = 2_147_483_648  # one above PostgreSQL's INTEGER maximum
+
+
+def test_amount_above_database_limit_returns_422(client, auth_headers):
+    category = create_category(client, auth_headers)
+    response = client.post(
+        URL,
+        json={
+            "amount": TOO_LARGE,
+            "transaction_date": "2026-11-10",
+            "category_id": category["id"],
+        },
+        headers=auth_headers,
+    )
+    assert response.status_code == 422
+
+
+def test_category_id_above_database_limit_returns_422(client, auth_headers):
+    response = client.post(
+        URL,
+        json={
+            "amount": 1000,
+            "transaction_date": "2026-11-10",
+            "category_id": TOO_LARGE,
+        },
+        headers=auth_headers,
+    )
+    assert response.status_code == 422
+
+
+def test_huge_ids_and_query_values_return_422(client, auth_headers):
+    huge_url = f"{URL}/{TOO_LARGE}"
+    assert client.get(huge_url, headers=auth_headers).status_code == 422
+    assert (
+        client.patch(huge_url, json={"amount": 1}, headers=auth_headers).status_code
+        == 422
+    )
+    assert client.delete(huge_url, headers=auth_headers).status_code == 422
+    assert (
+        client.get(
+            URL, params={"category_id": TOO_LARGE}, headers=auth_headers
+        ).status_code
+        == 422
+    )
+    assert (
+        client.get(URL, params={"offset": TOO_LARGE}, headers=auth_headers).status_code
+        == 422
+    )

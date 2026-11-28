@@ -5,9 +5,10 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.dependencies import CurrentUser, DbSession
+from app.dependencies import CurrentUser, DbSession, PathId
 from app.models import Category, Transaction, User
 from app.schemas import (
+    MAX_DB_INT,
     TransactionCreate,
     TransactionResponse,
     TransactionType,
@@ -52,12 +53,12 @@ def ensure_category_owned(db: Session, category_id: int, user: User) -> None:
 def list_transactions(
     db: DbSession,
     current_user: CurrentUser,
-    category_id: int | None = None,
+    category_id: Annotated[int | None, Query(ge=1, le=MAX_DB_INT)] = None,
     type: TransactionType | None = None,
     start_date: date | None = None,
     end_date: date | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=MAX_DB_INT)] = 0,
 ):
     """List your transactions, newest first, with optional filters."""
     if start_date and end_date and start_date > end_date:
@@ -101,14 +102,14 @@ def create_transaction(
 
 
 @router.get("/{transaction_id}", response_model=TransactionResponse)
-def get_transaction(transaction_id: int, db: DbSession, current_user: CurrentUser):
+def get_transaction(transaction_id: PathId, db: DbSession, current_user: CurrentUser):
     """Get one of your transactions."""
     return get_transaction_or_404(db, transaction_id, current_user)
 
 
 @router.patch("/{transaction_id}", response_model=TransactionResponse)
 def update_transaction(
-    transaction_id: int,
+    transaction_id: PathId,
     payload: TransactionUpdate,
     db: DbSession,
     current_user: CurrentUser,
@@ -126,7 +127,9 @@ def update_transaction(
 
 
 @router.delete("/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_transaction(transaction_id: int, db: DbSession, current_user: CurrentUser):
+def delete_transaction(
+    transaction_id: PathId, db: DbSession, current_user: CurrentUser
+):
     """Delete one of your transactions."""
     transaction = get_transaction_or_404(db, transaction_id, current_user)
     db.delete(transaction)

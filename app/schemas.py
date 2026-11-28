@@ -13,6 +13,10 @@ def assume_utc(value: datetime) -> datetime:
 
 UtcDatetime = Annotated[datetime, AfterValidator(assume_utc)]
 
+# Largest value a PostgreSQL INTEGER column can store. Ids and amounts above it
+# are rejected during validation (422) instead of crashing the database query.
+MAX_DB_INT = 2_147_483_647
+
 
 class TransactionType(str, Enum):
     income = "income"
@@ -66,7 +70,9 @@ class CategoryResponse(BaseModel):
 
 
 class TransactionBase(BaseModel):
-    amount: int = Field(gt=0, description="Amount in rupiah", examples=[25000])
+    amount: int = Field(
+        gt=0, le=MAX_DB_INT, description="Amount in rupiah", examples=[25000]
+    )
     description: str | None = Field(
         default=None, max_length=255, examples=["Lunch at Losciken"]
     )
@@ -74,14 +80,14 @@ class TransactionBase(BaseModel):
 
 
 class TransactionCreate(TransactionBase):
-    category_id: int = Field(examples=[1])
+    category_id: int = Field(ge=1, le=MAX_DB_INT, examples=[1])
 
 
 class TransactionUpdate(BaseModel):
-    amount: int | None = Field(default=None, gt=0)
+    amount: int | None = Field(default=None, gt=0, le=MAX_DB_INT)
     description: str | None = Field(default=None, max_length=255)
     transaction_date: date | None = None
-    category_id: int | None = None
+    category_id: int | None = Field(default=None, ge=1, le=MAX_DB_INT)
 
 
 class TransactionResponse(TransactionBase):

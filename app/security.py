@@ -7,6 +7,10 @@ from app.config import settings
 
 password_hash = PasswordHash.recommended()
 
+# Checked when a login email doesn't exist, so that case takes as long as a
+# wrong password. Otherwise response times would reveal which emails have accounts.
+DUMMY_PASSWORD_HASH = password_hash.hash("dummy-password-for-timing")
+
 
 def hash_password(password: str) -> str:
     return password_hash.hash(password)

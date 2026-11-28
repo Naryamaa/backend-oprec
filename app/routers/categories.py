@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.dependencies import CurrentUser, DbSession
+from app.dependencies import CurrentUser, DbSession, PathId
 from app.models import Category, Transaction, User
 from app.schemas import (
     CategoryCreate,
@@ -75,7 +75,7 @@ def create_category(payload: CategoryCreate, db: DbSession, current_user: Curren
 
 @router.patch("/{category_id}", response_model=CategoryResponse)
 def update_category(
-    category_id: int,
+    category_id: PathId,
     payload: CategoryUpdate,
     db: DbSession,
     current_user: CurrentUser,
@@ -91,7 +91,7 @@ def update_category(
 
 
 @router.delete("/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_category(category_id: int, db: DbSession, current_user: CurrentUser):
+def delete_category(category_id: PathId, db: DbSession, current_user: CurrentUser):
     """Delete a category. Fails with 409 if transactions still use it."""
     category = get_category_or_404(db, category_id, current_user)
     usage_query = (
