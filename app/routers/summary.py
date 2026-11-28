@@ -34,6 +34,7 @@ def get_monthly_summary(
     db: DbSession,
     current_user: CurrentUser,
 ):
+    """Totals for one month, plus a per-category breakdown with percentages."""
     start_date, end_date = month_range(month)
 
     total_amount = func.sum(Transaction.amount)

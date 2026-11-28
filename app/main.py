@@ -80,7 +80,7 @@ app.include_router(summary.router)
 
 @app.get("/", include_in_schema=False)
 def root():
-    return RedirectResponse(url="/docs")  # biar abang panitia lgsg ke doc hehe
+    return RedirectResponse(url="/docs")
 
 
 @app.get("/health", tags=["Health"])
