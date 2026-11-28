@@ -6,7 +6,7 @@ A RESTful API for tracking personal income and expenses. Users organize transact
 
 Built with **FastAPI**, **SQLAlchemy**, and **JWT authentication**.
 
-**Live API:** _added after deployment_
+**Live API:** https://expense-tracker-api-naryamaa.vercel.app (interactive docs: [https://expense-tracker-api-naryamaa.vercel.app/docs](https://expense-tracker-api-naryamaa.vercel.app/docs))
 
 ---
 
@@ -33,6 +33,7 @@ Built with **FastAPI**, **SQLAlchemy**, and **JWT authentication**.
 | Auth | PyJWT (HS256), pwdlib with Argon2 |
 | Testing | pytest, Postman / Newman |
 | Code quality | Ruff, GitHub Actions |
+| Hosting | Vercel (API), Neon (PostgreSQL) |
 
 ---
 
@@ -219,13 +220,20 @@ The `postman/` folder contains:
 
 - `expense-tracker.postman_collection.json`: every endpoint, with test scripts
 - `local.postman_environment.json`: points the collection at `http://127.0.0.1:8000`
+- `production.postman_environment.json`: points it at the live API
 
-**In the Postman app:** Import both files, select the **Local** environment, and run the collection. The Login request saves the token automatically and every other request uses it.
+**In the Postman app:** Import the files, select the **Local** or **Production** environment, and run the collection. The Login request saves the token automatically and every other request uses it.
 
-**From the command line** (with the server running):
+**From the command line**, against your local server (start it first):
 
 ```bash
 npx newman run postman/expense-tracker.postman_collection.json -e postman/local.postman_environment.json
+```
+
+Or against the live deployment:
+
+```bash
+npx newman run postman/expense-tracker.postman_collection.json -e postman/production.postman_environment.json
 ```
 
 The collection registers a test user if needed, logs in, creates a category and a transaction, exercises every endpoint, and deletes what it created. It can be run repeatedly.
@@ -250,9 +258,32 @@ app/
     ├── transactions.py
     └── summary.py
 tests/                 # pytest suite
-postman/               # Postman collection and environment
+postman/               # Postman collection and environments
 .github/workflows/     # CI
+vercel.json            # Vercel settings (deployment region)
+.python-version        # Python version used by Vercel
+pytest.ini             # pytest settings
 ```
+
+---
+
+## Deployment
+
+The API is deployed at **https://expense-tracker-api-naryamaa.vercel.app**.
+
+| Part | Service | Notes |
+|---|---|---|
+| API | [Vercel](https://vercel.com) | FastAPI runs as a serverless function, detected automatically from `app/main.py` |
+| Database | [Neon](https://neon.com) | Managed PostgreSQL, connected through Neon's connection pooler |
+
+- **Separate database service.** The serverless function has no permanent disk, so a SQLite file would not survive. All data lives in Neon, and the API itself is stateless.
+- **Same region.** The function (`sin1`, set in `vercel.json`) and the database both run in Singapore, so every database query stays within one region.
+- **Configuration through environment variables.** `SECRET_KEY` and `DATABASE_URL` are set in Vercel's project settings, never in the code. Production uses its own secret key, separate from local development.
+- **Continuous deployment.** Every push to `main` deploys automatically; GitHub Actions runs the lint and test checks on the same push.
+- **Cold starts.** Neon suspends the database after a few minutes without traffic and wakes it on the next query, so the first request after a quiet period can be slightly slower. `pool_pre_ping` replaces any connection that went stale while it was suspended.
+- **Tables** are created automatically on startup with `Base.metadata.create_all`.
+
+To deploy your own copy: create a Neon project, import this repository into Vercel, set `SECRET_KEY` and `DATABASE_URL` (the pooled connection string) as environment variables, and deploy.
 
 ---
 
