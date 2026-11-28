@@ -12,13 +12,13 @@ Built with **FastAPI**, **SQLAlchemy**, and **JWT authentication**.
 
 ## Features
 
-- **Accounts and login**: registration with hashed passwords (Argon2) and JWT bearer tokens.
+- **Accounts and login**: registration with hashed passwords (Argon2), JWT bearer tokens, and a temporary lockout after repeated failed logins.
 - **Per-user data**: every category and transaction belongs to one user; other users' data is never visible.
 - **Categories**: income or expense categories, unique per user (case-insensitive).
 - **Transactions**: full CRUD, partial updates with `PATCH`, filters by type, category, and date range, and pagination.
 - **Monthly summary**: total income, total expense, balance, and a per-category breakdown with percentages.
 - **Interactive docs**: OpenAPI / Swagger UI at `/docs`, generated from the code.
-- **Quality checks**: 38 automated tests (pytest), linting and formatting (Ruff), and GitHub Actions CI on every push.
+- **Quality checks**: 43 automated tests (pytest), linting and formatting (Ruff), and GitHub Actions CI on every push.
 - **Postman collection**: every endpoint, with scripts that log in, chain ids between requests, and clean up after themselves.
 
 ## Tech stack
@@ -73,6 +73,8 @@ python -c "import secrets; print(secrets.token_hex(32))"
 | `SECRET_KEY` | Key used to sign JWTs. **Required**, keep it private. | none |
 | `DATABASE_URL` | SQLAlchemy database URL | `sqlite:///./expense_tracker.db` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Token lifetime | `60` |
+| `LOGIN_MAX_ATTEMPTS` | Failed logins allowed per email within the lockout window | `5` |
+| `LOGIN_LOCKOUT_MINUTES` | Length of the lockout window | `5` |
 | `CORS_ORIGINS` | Allowed frontend origins, as a JSON list | `["http://localhost:3000", "http://localhost:5173"]` |
 
 ### 3. Run
@@ -99,7 +101,7 @@ Tables are created automatically on first start.
    Authorization: Bearer <access_token>
    ```
 
-Tokens expire after 60 minutes. In `/docs`, click **Authorize** and enter your email and password; the `client_id` and `client_secret` fields can stay empty.
+Tokens expire after 60 minutes. After 5 failed logins for the same email within 5 minutes, further attempts for that email get `429 Too Many Requests` with a `Retry-After` header (in seconds) until the oldest failure is more than 5 minutes old. A successful login resets the count. In `/docs`, click **Authorize** and enter your email and password; the `client_id` and `client_secret` fields can stay empty.
 
 ---
 
@@ -191,6 +193,7 @@ Percentages are calculated within each type, so the expense categories add up to
 | `401` | Missing, invalid, or expired token, or wrong email/password |
 | `404` | Not found, including other users' data |
 | `409` | Conflict: duplicate email or category name, or deleting a category that is still in use |
+| `429` | Too many failed logins for this email; wait the number of seconds in `Retry-After` |
 | `422` | Validation error; `detail` lists each field (`loc`) and the problem (`msg`) |
 
 ---
@@ -203,7 +206,7 @@ Percentages are calculated within each type, so the expense categories add up to
 pytest -v
 ```
 
-38 tests cover authentication, validation, filters, pagination, the summary calculations, and **user isolation** (one user can never read, change, or delete another user's data). Each test runs against a fresh in-memory database, so tests never touch your real data.
+43 tests cover authentication, the login lockout, validation, filters, pagination, the summary calculations, and **user isolation** (one user can never read, change, or delete another user's data). Each test runs against a fresh in-memory database, so tests never touch your real data.
 
 ### Linting and formatting
 
@@ -251,6 +254,7 @@ app/
 ├── models.py          # SQLAlchemy tables: users, categories, transactions
 ├── schemas.py         # Pydantic request/response schemas
 ├── security.py        # Password hashing and JWT helpers
+├── login_attempts.py  # Lockout after repeated failed logins
 └── routers/           # One file per resource
     ├── auth.py
     ├── users.py
@@ -305,11 +309,12 @@ To deploy your own copy: create a Neon project, import this repository into Verc
 - Ids and amounts are capped at PostgreSQL's `INTEGER` limit, so oversized values get a `422` instead of crashing a query with a `500`.
 - Validation errors never echo submitted values back, so rejected passwords don't appear in responses or logs.
 - Login gives the same error for an unknown email and a wrong password, and takes the same time for both: an unknown email still runs one Argon2 check against a dummy hash, so response timing doesn't reveal which emails have accounts.
+- **Brute-force protection**: failed logins are recorded per email in the database, and after 5 failures in 5 minutes that email is locked (`429` with `Retry-After`). Unknown emails are limited the same way. Storing attempts in the database instead of memory keeps the limit consistent across every serverless instance.
 - CORS restricted to a configured list of frontend origins.
 
 ## Possible improvements
 
 - Database migrations with Alembic instead of `create_all`
-- Rate limiting on the login endpoint
+- Per-IP rate limiting for all endpoints, not just per-email login limits
 - Refresh tokens
 - UUIDs instead of sequential ids

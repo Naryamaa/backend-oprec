@@ -51,3 +51,15 @@ class Transaction(Base):
     )
 
     category: Mapped["Category"] = relationship(back_populates="transactions")
+
+
+class LoginAttempt(Base):
+    """A failed login, kept for a short time to limit password guessing."""
+
+    __tablename__ = "login_attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), index=True)
+    attempted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, index=True
+    )
