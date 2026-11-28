@@ -75,3 +75,22 @@ class TransactionResponse(TransactionBase):
     id: int
     category: CategoryResponse
     created_at: datetime
+
+# Summary
+
+class CategorySummary(BaseModel):
+    category_id: int
+    category_name: str
+    type: TransactionType
+    total: int
+    transaction_count: int
+    percentage: float
+
+
+class MonthlySummary(BaseModel):
+    month: str
+    total_income: int
+    total_expense: int
+    balance: int
+    transaction_count: int
+    by_category: list[CategorySummary]
