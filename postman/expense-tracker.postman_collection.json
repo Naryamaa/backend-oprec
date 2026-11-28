@@ -13,6 +13,17 @@
       "item": [
         {
           "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {\n    pm.response.to.have.status(200);\n});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "header": [
@@ -438,6 +449,17 @@
                   "item": [
                     {
                       "name": "Read Current User",
+                      "event": [
+                        {
+                          "listen": "test",
+                          "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                              "pm.test(\"Status is 200\", function () {\n    pm.response.to.have.status(200);\n});"
+                            ]
+                          }
+                        }
+                      ],
                       "request": {
                         "method": "GET",
                         "header": [
@@ -512,6 +534,17 @@
               "item": [
                 {
                   "name": "List Categories",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Status is 200\", function () {\n    pm.response.to.have.status(200);\n});"
+                        ]
+                      }
+                    }
+                  ],
                   "request": {
                     "method": "GET",
                     "header": [
@@ -641,7 +674,7 @@
                       "script": {
                         "type": "text/javascript",
                         "exec": [
-                          "pm.test(\"Category created\", function () {\n    pm.expect(pm.response.code).to.be.oneOf([201, 409]);\n});\n\nif (pm.response.code === 201) {\n    pm.collectionVariables.set(\"category_id\", pm.response.json().id);\n}"
+                          "pm.test(\"Category created\", function () {\n    pm.response.to.have.status(201);\n});\n\nif (pm.response.code === 201) {\n    pm.collectionVariables.set(\"category_id\", pm.response.json().id);\n}"
                         ]
                       }
                     }
@@ -660,7 +693,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"name\": \"Jajan\",\n  \"type\": \"expense\"\n}",
+                      "raw": "{\n  \"name\": \"Makan {{$timestamp}}\",\n  \"type\": \"expense\"\n}",
                       "options": {
                         "raw": {
                           "language": "json"
@@ -791,6 +824,17 @@
                 },
                 {
                   "name": "Update Category",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Status is 200\", function () {\n    pm.response.to.have.status(200);\n});"
+                        ]
+                      }
+                    }
+                  ],
                   "request": {
                     "method": "PATCH",
                     "header": [
@@ -962,6 +1006,17 @@
               "item": [
                 {
                   "name": "List Transactions",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Status is 200\", function () {\n    pm.response.to.have.status(200);\n});"
+                        ]
+                      }
+                    }
+                  ],
                   "request": {
                     "method": "GET",
                     "header": [
@@ -1154,7 +1209,7 @@
                       "script": {
                         "type": "text/javascript",
                         "exec": [
-                          "pm.test(\"Transaction created\", function () {\n    pm.response.to.have.status(201);\n});\n\npm.collectionVariables.set(\"transaction_id\", pm.response.json().id);"
+                          "pm.test(\"Transaction created\", function () {\n    pm.response.to.have.status(201);\n});\n\nif (pm.response.code === 201) {\n    pm.collectionVariables.set(\"transaction_id\", pm.response.json().id);\n}"
                         ]
                       }
                     }
@@ -1304,6 +1359,17 @@
                 },
                 {
                   "name": "Get Transaction",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Status is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\npm.test(\"Returns the created transaction\", function () {\n    const expectedId = Number(pm.collectionVariables.get(\"transaction_id\"));\n    pm.expect(pm.response.json().id).to.eql(expectedId);\n});"
+                        ]
+                      }
+                    }
+                  ],
                   "request": {
                     "method": "GET",
                     "header": [
@@ -1429,6 +1495,17 @@
                 },
                 {
                   "name": "Update Transaction",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Status is 200\", function () {\n    pm.response.to.have.status(200);\n});"
+                        ]
+                      }
+                    }
+                  ],
                   "request": {
                     "method": "PATCH",
                     "header": [
@@ -1600,6 +1677,17 @@
               "item": [
                 {
                   "name": "Get Monthly Summary",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Status is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\npm.test(\"Summary has totals\", function () {\n    const body = pm.response.json();\n    pm.expect(body).to.have.property(\"total_income\");\n    pm.expect(body).to.have.property(\"total_expense\");\n    pm.expect(body.balance).to.eql(body.total_income - body.total_expense);\n});"
+                        ]
+                      }
+                    }
+                  ],
                   "request": {
                     "method": "GET",
                     "header": [
@@ -1733,6 +1821,17 @@
       "item": [
         {
           "name": "Delete Transaction",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204\", function () {\n    pm.response.to.have.status(204);\n});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "DELETE",
             "header": [
@@ -1849,6 +1948,17 @@
         },
         {
           "name": "Delete Category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204\", function () {\n    pm.response.to.have.status(204);\n});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "DELETE",
             "header": [
@@ -1979,7 +2089,7 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": "/"
+      "value": "http://127.0.0.1:8000"
     },
     {
       "key": "token",

@@ -65,3 +65,8 @@ def test_me_returns_current_user(client, auth_headers):
     response = client.get(ME_URL, headers=auth_headers)
     assert response.status_code == 200
     assert response.json()["email"] == "affan@example.com"
+
+
+def test_timestamps_include_utc_timezone(client, auth_headers):
+    response = client.get(ME_URL, headers=auth_headers)
+    assert response.json()["created_at"].endswith("Z")

@@ -1,7 +1,17 @@
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from enum import Enum
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
+
+
+def assume_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value
+
+
+UtcDatetime = Annotated[datetime, AfterValidator(assume_utc)]
 
 
 class TransactionType(str, Enum):
@@ -24,7 +34,7 @@ class UserResponse(BaseModel):
     id: int
     email: EmailStr
     name: str
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 class Token(BaseModel):
@@ -79,7 +89,7 @@ class TransactionResponse(TransactionBase):
 
     id: int
     category: CategoryResponse
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 # Summary
