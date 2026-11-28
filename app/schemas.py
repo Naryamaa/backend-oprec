@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class TransactionType(str, Enum):
@@ -24,5 +24,6 @@ class TransactionUpdate(BaseModel):
 
 
 class TransactionResponse(TransactionCreate):
+    model_config = ConfigDict(from_attributes=True)
     id: int
     created_at: datetime
