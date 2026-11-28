@@ -1,17 +1,23 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.database import get_db
-from app.dependencies import get_current_user
+from app.dependencies import CurrentUser, DbSession
 from app.models import Category, Transaction, User
-from app.schemas import CategoryCreate, CategoryResponse, CategoryUpdate, TransactionType
+from app.schemas import (
+    CategoryCreate,
+    CategoryResponse,
+    CategoryUpdate,
+    TransactionType,
+)
 
 router = APIRouter(prefix="/api/v1/categories", tags=["Categories"])
 
 
 def get_category_or_404(db: Session, category_id: int, user: User) -> Category:
-    query = select(Category).where(Category.id == category_id, Category.user_id == user.id)
+    query = select(Category).where(
+        Category.id == category_id, Category.user_id == user.id
+    )
     category = db.scalar(query)
     if category is None:
         raise HTTPException(
@@ -41,22 +47,24 @@ def ensure_name_available(
 
 @router.get("", response_model=list[CategoryResponse])
 def list_categories(
+    db: DbSession,
+    current_user: CurrentUser,
     type: TransactionType | None = None,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
 ):
-    query = select(Category).where(Category.user_id == current_user.id).order_by(Category.name)
+    """List your categories, optionally filtered by type."""
+    query = (
+        select(Category)
+        .where(Category.user_id == current_user.id)
+        .order_by(Category.name)
+    )
     if type is not None:
         query = query.where(Category.type == type)
     return db.scalars(query).all()
 
 
 @router.post("", response_model=CategoryResponse, status_code=status.HTTP_201_CREATED)
-def create_category(
-    payload: CategoryCreate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
+def create_category(payload: CategoryCreate, db: DbSession, current_user: CurrentUser):
+    """Create a category. Names are unique per user (case-insensitive)."""
     ensure_name_available(db, current_user, payload.name)
     category = Category(**payload.model_dump(), user_id=current_user.id)
     db.add(category)
@@ -69,9 +77,10 @@ def create_category(
 def update_category(
     category_id: int,
     payload: CategoryUpdate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    db: DbSession,
+    current_user: CurrentUser,
 ):
+    """Rename a category. Its type cannot be changed."""
     category = get_category_or_404(db, category_id, current_user)
     if payload.name is not None:
         ensure_name_available(db, current_user, payload.name, exclude_id=category.id)
@@ -82,11 +91,8 @@ def update_category(
 
 
 @router.delete("/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_category(
-    category_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
+def delete_category(category_id: int, db: DbSession, current_user: CurrentUser):
+    """Delete a category. Fails with 409 if transactions still use it."""
     category = get_category_or_404(db, category_id, current_user)
     usage_query = (
         select(func.count())

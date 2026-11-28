@@ -11,10 +11,11 @@ class TransactionType(str, Enum):
 
 # ---------- Users & auth ----------
 
+
 class UserCreate(BaseModel):
-    email: EmailStr
-    name: str = Field(min_length=1, max_length=100)
-    password: str = Field(min_length=8, max_length=128)
+    email: EmailStr = Field(examples=["Goat@example.com"])
+    name: str = Field(min_length=1, max_length=100, examples=["Goat"])
+    password: str = Field(min_length=8, max_length=128, examples=["password123"])
 
 
 class UserResponse(BaseModel):
@@ -31,10 +32,11 @@ class Token(BaseModel):
     token_type: str = "bearer"
 
 
-# ---------- Categories ----------
+# Categories
+
 
 class CategoryCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=50)
+    name: str = Field(min_length=1, max_length=50, examples=["Food"])
     type: TransactionType
 
 
@@ -50,16 +52,19 @@ class CategoryResponse(BaseModel):
     type: TransactionType
 
 
-# ---------- Transactions ----------
+# Transactions
+
 
 class TransactionBase(BaseModel):
-    amount: int = Field(gt=0, description="Amount in rupiah")
-    description: str | None = Field(default=None, max_length=255)
-    transaction_date: date
+    amount: int = Field(gt=0, description="Amount in rupiah", examples=["25000"])
+    description: str | None = Field(
+        default=None, max_length=255, examples=["Lunch at Losciken"]
+    )
+    transaction_date: date = Field(examples=["2026-11-01"])
 
 
 class TransactionCreate(TransactionBase):
-    category_id: int
+    category_id: int = Field(examples=["1"])
 
 
 class TransactionUpdate(BaseModel):
@@ -76,7 +81,9 @@ class TransactionResponse(TransactionBase):
     category: CategoryResponse
     created_at: datetime
 
+
 # Summary
+
 
 class CategorySummary(BaseModel):
     category_id: int

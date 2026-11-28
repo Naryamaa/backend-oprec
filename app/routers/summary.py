@@ -1,12 +1,11 @@
 from datetime import date
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
 
-from app.database import get_db
-from app.dependencies import get_current_user
-from app.models import Category, Transaction, User
+from app.dependencies import CurrentUser, DbSession
+from app.models import Category, Transaction
 from app.schemas import CategorySummary, MonthlySummary, TransactionType
 
 router = APIRouter(prefix="/api/v1/summary", tags=["Summary"])
@@ -24,12 +23,16 @@ def month_range(month: str) -> tuple[date, date]:
 
 @router.get("", response_model=MonthlySummary)
 def get_monthly_summary(
-    month: str = Query(
-        description="Month in YYYY-MM format",
-        examples=["2026-11"],
-    ),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    month: Annotated[
+        str,
+        Query(
+            pattern=r"^\d{4}-(0[1-9]|1[0-2])$",
+            description="Month in YYYY-MM format",
+            examples=["2026-11"],
+        ),
+    ],
+    db: DbSession,
+    current_user: CurrentUser,
 ):
     start_date, end_date = month_range(month)
 
@@ -55,11 +58,15 @@ def get_monthly_summary(
     rows = db.execute(query).all()
 
     total_income = sum(row.total for row in rows if row.type == TransactionType.income)
-    total_expense = sum(row.total for row in rows if row.type == TransactionType.expense)
+    total_expense = sum(
+        row.total for row in rows if row.type == TransactionType.expense
+    )
 
     by_category = []
     for row in rows:
-        type_total = total_income if row.type == TransactionType.income else total_expense
+        type_total = (
+            total_income if row.type == TransactionType.income else total_expense
+        )
         percentage = round(row.total / type_total * 100, 1) if type_total else 0.0
         by_category.append(
             CategorySummary(

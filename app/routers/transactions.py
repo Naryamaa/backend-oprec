@@ -1,11 +1,11 @@
 from datetime import date
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.database import get_db
-from app.dependencies import get_current_user
+from app.dependencies import CurrentUser, DbSession
 from app.models import Category, Transaction, User
 from app.schemas import (
     TransactionCreate,
@@ -38,7 +38,9 @@ def get_transaction_or_404(db: Session, transaction_id: int, user: User) -> Tran
 
 
 def ensure_category_owned(db: Session, category_id: int, user: User) -> None:
-    query = select(Category).where(Category.id == category_id, Category.user_id == user.id)
+    query = select(Category).where(
+        Category.id == category_id, Category.user_id == user.id
+    )
     if db.scalar(query) is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -48,15 +50,16 @@ def ensure_category_owned(db: Session, category_id: int, user: User) -> None:
 
 @router.get("", response_model=list[TransactionResponse])
 def list_transactions(
+    db: DbSession,
+    current_user: CurrentUser,
     category_id: int | None = None,
     type: TransactionType | None = None,
     start_date: date | None = None,
     end_date: date | None = None,
-    limit: int = Query(default=20, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
+    """List your transactions, newest first, with optional filters."""
     if start_date and end_date and start_date > end_date:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -82,12 +85,13 @@ def list_transactions(
     return db.scalars(query).all()
 
 
-@router.post("", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED
+)
 def create_transaction(
-    payload: TransactionCreate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    payload: TransactionCreate, db: DbSession, current_user: CurrentUser
 ):
+    """Record an income or expense. The type comes from the category."""
     ensure_category_owned(db, payload.category_id, current_user)
     transaction = Transaction(**payload.model_dump())
     db.add(transaction)
@@ -97,11 +101,8 @@ def create_transaction(
 
 
 @router.get("/{transaction_id}", response_model=TransactionResponse)
-def get_transaction(
-    transaction_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
+def get_transaction(transaction_id: int, db: DbSession, current_user: CurrentUser):
+    """Get one of your transactions."""
     return get_transaction_or_404(db, transaction_id, current_user)
 
 
@@ -109,9 +110,10 @@ def get_transaction(
 def update_transaction(
     transaction_id: int,
     payload: TransactionUpdate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    db: DbSession,
+    current_user: CurrentUser,
 ):
+    """Update only the fields you send."""
     transaction = get_transaction_or_404(db, transaction_id, current_user)
     changes = payload.model_dump(exclude_unset=True)
     if "category_id" in changes:
@@ -124,11 +126,8 @@ def update_transaction(
 
 
 @router.delete("/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_transaction(
-    transaction_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
+def delete_transaction(transaction_id: int, db: DbSession, current_user: CurrentUser):
+    """Delete one of your transactions."""
     transaction = get_transaction_or_404(db, transaction_id, current_user)
     db.delete(transaction)
     db.commit()
